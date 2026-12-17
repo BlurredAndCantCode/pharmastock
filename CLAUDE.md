@@ -52,7 +52,7 @@ edit index.html  →  syntax-check the JS  →  git commit  →  git push origin
 | `migration-*.sql` | Historical one-off migrations (already applied to prod, superseded by schema-full.sql, EXCEPT see "current state" below). |
 | `SECURITY.md` | Supabase hardening checklist (RLS, captcha, leaked-password protection…). |
 | `og-image.png` | Link-preview image referenced by the OG/Twitter meta tags. |
-| `.github/workflows/keepalive.yml` | Pings Supabase twice a week (Mon/Thu) so the free tier never auto-pauses. Fails loudly → GitHub emails the owner = free downtime alert. |
+| `.github/workflows/keepalive.yml` | Twice a week (Mon/Thu): pushes an empty heartbeat commit if the repo has been idle ~50 days (so GitHub's 60-day inactivity rule never disables the schedule — it did once, Nov 2026), then pings Supabase so the free tier never auto-pauses. Fails loudly → GitHub emails the owner = free downtime alert. |
 
 DB migrations are applied by **pasting SQL into the Supabase SQL Editor manually**
 ("Option B"). A direct-connection Python runner was tried and abandoned (pooler auth

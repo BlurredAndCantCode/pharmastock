@@ -1,20 +1,46 @@
 name: Supabase keep-alive
 
-# Pings the database twice a week so the Supabase free tier never hits its
-# ~1-week inactivity auto-pause. Uses the public anon key (safe by design;
-# it's the same key baked into index.html — RLS protects all data).
-# If the ping fails, the workflow fails and GitHub emails the repo owner,
-# which doubles as a free "database is down" alert.
+# Twice a week this job does two things:
+#  1. Heartbeat: if the repo has had no commits for ~50 days, push an empty
+#     marker commit. GitHub disables scheduled workflows in repos with no
+#     activity for 60 days (that's how this job itself got silenced in
+#     Nov 2026) — the heartbeat resets that timer so the schedule never dies.
+#  2. Ping the Supabase REST API so the free tier never hits its ~1-week
+#     inactivity auto-pause. Uses the public anon key (safe by design; it's
+#     the same key baked into index.html — RLS protects all data).
+# The ping runs LAST and fails the job on any non-2xx answer, so GitHub
+# emails the repo owner — doubling as a free "database is down" alert —
+# while the heartbeat has already run even on bad days.
 
 on:
   schedule:
     - cron: '17 9 * * 1,4'   # Mondays & Thursdays 09:17 UTC
   workflow_dispatch: {}       # allows manual "Run workflow" button
 
+permissions:
+  contents: write             # needed to push the heartbeat commit
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Heartbeat commit if repo idle ~50 days
+        run: |
+          AGE_DAYS=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "Last commit was $AGE_DAYS day(s) ago."
+          if [ "$AGE_DAYS" -ge 50 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: heartbeat to keep scheduled workflows active"
+            git push
+            echo "Heartbeat commit pushed."
+          else
+            echo "Repo active recently — no heartbeat needed."
+          fi
+
       - name: Ping Supabase REST API
         run: |
           curl -fsS --max-time 30 \
